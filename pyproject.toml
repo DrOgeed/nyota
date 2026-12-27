@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nyota"
+version = "0.1.0"
+description = "Dials a USSD service, tries every choice, and reports what is wrong."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE.md" }
+authors = [{ name = "Edwin Mwema Ogeto" }]
+keywords = ["ussd", "testing", "africastalking", "hubtel", "arkesel", "mobile"]
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Software Development :: Testing", "Topic :: Communications :: Telephony"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+nyota = "nyota.cli:main"
+
+[project.urls]
+Source = "https://github.com/DrOgeed/nyota"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nyota = ["report.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]

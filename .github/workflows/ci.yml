@@ -1,0 +1,35 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-24.04  # newer images have no Python 3.9
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "${{ matrix.python }}" }
+      - run: python -m pip install . pytest
+      - run: python -m pytest -q
+      - run: nyota examples.soko:good
+      - run: "! nyota examples.soko:bad --markdown $GITHUB_STEP_SUMMARY"
+  node-server:
+    # The same checks over HTTP, against a service that is not written in Python.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: python -m pip install .
+      - run: |
+          node examples/server.js &
+          sleep 1
+          nyota http://localhost:5000/ussd --strict

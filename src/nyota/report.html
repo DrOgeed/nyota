@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyota: __TITLE__</title>
+<style>
+:root {
+  --paper: #f4f3ee; --card: #fffefa; --ink: #1d2126; --soft: #5d6570; --line: #d9d7cd; --accent: #1f5f8b;
+  --lcd: #c9d6a3; --lcd-ink: #20290f; --case: #2b3038; --key: #3b424c; --key-ink: #f1f2ee;
+  --error: #a8321f; --warning: #8a5a00; --note: #5d6570;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Roboto Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14171b; --card: #1c2026; --ink: #e8e9e4; --soft: #a0a8b2; --line: #31373f; --accent: #7fbce4;
+    --lcd: #b4c28c; --lcd-ink: #1a220b; --case: #0c0e11; --key: #2a3038; --error: #f08a76; --warning: #e0b252; --note: #a0a8b2;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 4px; overflow-wrap: anywhere; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+section + section { margin-top: 32px; }
+p { margin: 0 0 8px; }
+.soft { color: var(--soft); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.columns { display: grid; gap: 32px; margin-top: 24px; }
+@media (min-width: 860px) {
+  .columns { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+  .phone { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+.phone { background: var(--case); color: var(--key-ink); border-radius: 22px; padding: 16px; }
+.dialled { font: 14px var(--mono); overflow-wrap: anywhere; margin: 0 4px 8px; }
+.lcd { background: var(--lcd); color: var(--lcd-ink); border-radius: 6px; padding: 12px; min-height: 180px; font: 15px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.meter { font-size: 13px; margin: 8px 4px; }
+.keys { display: grid; gap: 8px; margin-top: 12px; }
+.keys button { background: var(--key); border: 0; border-radius: 10px; min-height: 44px; padding: 8px 12px; text-align: left; overflow-wrap: anywhere; }
+.keys button b { font-family: var(--mono); margin-right: 8px; }
+.keys .plain { background: none; box-shadow: inset 0 0 0 1px var(--key); }
+.here { margin: 12px 4px 0; padding: 0; list-style: none; font-size: 14px; }
+.here li { margin-top: 6px; }
+.rule { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+.level { font-weight: 700; }
+.level.error { color: var(--error); } .level.warning { color: var(--warning); } .level.note { color: var(--note); }
+.rule ul, .screens { list-style: none; margin: 8px 0; padding: 0; }
+.rule li { margin: 4px 0; }
+.go { background: none; border: 0; padding: 4px 0; min-height: 32px; text-align: left; color: var(--accent); font: 14px/1.5 var(--mono); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.fix { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screens li { display: flex; gap: 12px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; align-items: baseline; }
+.screens .go { flex: 1; min-width: 0; }
+.screens .go span { color: var(--ink); font-family: system-ui, sans-serif; }
+.screens .soft { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; padding: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>__TITLE__</h1>
+  <p id="summary"></p>
+  <div id="cautions" class="soft"></div>
+  <div class="columns">
+    <section class="phone" aria-label="Phone">
+      <p class="dialled" id="dialled"></p>
+      <div class="lcd" id="lcd" aria-live="polite"></div>
+      <p class="meter" id="meter"></p>
+      <div class="keys" id="keys"></div>
+      <ul class="here" id="here"></ul>
+    </section>
+    <div>
+      <section id="problems"></section>
+      <section>
+        <h2>All screens</h2>
+        <p class="soft">Choose one to see it on the phone.</p>
+        <ul class="screens" id="screens"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const LEVEL = {error: "Error", warning: "Warning", note: "Note"};
+function make(tag, options = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), options);
+  node.append(...children);
+  return node;
+}
+const dial = path => path.length ? path.join("*") : "(first screen)";
+const at = path => data.places.find(p => p.path.join("*") === path.join("*"));
+
+function show(place, scroll) {
+  $("dialled").textContent = "Answers so far: " + (place.path.join("*") || "none");
+  $("lcd").textContent = place.error ? "No usable reply: " + place.error : place.text;
+  $("meter").textContent = place.error ? "" : `${place.used} of ${place.limit} characters` + (place.open ? "" : ". The call ends here.");
+  const keys = place.exits.filter(e => e.to !== null).map(e => {
+    const key = e.typed ? [make("b", {textContent: "Type"}), e.answer] : [make("b", {textContent: e.answer}), e.label];
+    return make("button", {type: "button", onclick: () => show(data.places[e.to])}, ...key);
+  });
+  if (place.parent !== null) keys.push(make("button", {type: "button", className: "plain", textContent: "One screen back", onclick: () => show(data.places[place.parent])}));
+  const first = data.first.map(f => f.place);
+  first.forEach((id, i) => {
+    if (id !== place.id) keys.push(make("button", {type: "button", className: "plain", textContent: i ? "Dial as a returning caller" : "Dial again", onclick: () => show(data.places[id])}));
+  });
+  $("keys").replaceChildren(...keys);
+  const same = data.findings.filter(f => f.place !== null && data.places[f.place].text === place.text && data.places[f.place].error === place.error);
+  $("here").replaceChildren(...same.map(f => make("li", {}, make("strong", {textContent: LEVEL[f.level] + ": "}), f.detail || f.meaning)));
+  if (scroll) document.querySelector(".phone").scrollIntoView({block: "nearest"});
+}
+const go = (path, words) => {
+  const place = at(path);
+  const node = make("button", {type: "button", className: "go", disabled: !place, onclick: () => show(place, true)}, dial(path));
+  if (words) node.append(" ", make("span", {textContent: words}));
+  return node;
+};
+
+$("summary").textContent = data.summary;
+$("cautions").append(...data.cautions.map(c => make("p", {textContent: c})));
+const rules = new Map();
+for (const f of data.findings) rules.set(f.code, [...(rules.get(f.code) || []), f]);
+if (rules.size) $("problems").append(make("h2", {textContent: "What to fix"}));
+for (const [code, found] of rules) {
+  const line = f => {
+    const target = f.place !== null ? data.places[f.place].path : f.path;
+    return make("li", {}, go(target), make("div", {textContent: f.detail}));
+  };
+  const box = make("div", {className: "rule"},
+    make("p", {}, make("span", {className: "level " + found[0].level, textContent: LEVEL[found[0].level] + ":"}), " ", found[0].meaning, make("span", {className: "soft", textContent: ` (${code})`})),
+    make("ul", {}, ...found.slice(0, 3).map(line)));
+  if (found.length > 3) box.append(make("details", {}, make("summary", {textContent: `${found.length - 3} more`}), make("ul", {}, ...found.slice(3).map(line))));
+  box.append(make("div", {className: "fix", textContent: "Fix: " + found[0].fix}));
+  $("problems").append(box);
+}
+const seen = new Set();
+for (const p of data.places) {
+  const key = p.text + p.error;
+  if (seen.has(key)) continue;
+  seen.add(key);
+  const words = (p.error || p.text).replace(/\s+/g, " ");
+  $("screens").append(make("li", {}, go(p.path, words.length > 70 ? words.slice(0, 67) + "..." : words), make("span", {className: "soft", textContent: p.error ? "no reply" : `${p.used}/${p.limit}`})));
+}
+show(data.places[data.findings.length && data.findings[0].place !== null ? data.findings[0].place : 0]);
+</script>
+</body>
+</html>
