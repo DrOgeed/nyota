@@ -177,7 +177,7 @@ The report says so when something was left out.
 
 ## How it was tested
 
-- 22 of the 27 rules have their mistake planted in the example service, one at a time, and the test checks that exactly that rule speaks up. The other five have small services of their own.
+- 22 of the 27 rules have their mistake planted in the example service, one at a time, and the test checks that this rule speaks up and no other. Two of the mistakes also make repeated requests go wrong, and there the rule for that is expected too. The other five have small services of their own.
 - [tests/test_random.py](tests/test_random.py) makes up services with random menus, questions, languages and ways of refusing. On 3,000 without mistakes Nyota reported nothing. In 3,000 others one mistake of six kinds was planted at a random screen, and Nyota found each one. The first round had found between 74% and 93% of them, depending on the kind, which showed what to repair.
 - The documented example of a widely used Node library for USSD menus was run as a real service. Nyota found that when two callers choose at the same moment, one of them often gets no reply, because all callers share one object. A separate script confirmed it.
 
